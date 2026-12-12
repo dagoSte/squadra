@@ -504,7 +504,7 @@ gratuitamente; il servizio collegato inizia con una prova gratuita, poi è a pag
 
 **Prova i collaudi del browser:** il [plugin Playwright MCP](plugins/playwright/README.it.md), facoltativo, prepara i controlli di un incarico, salva la tua selezione e permette a un agente autorizzato di usare i propri strumenti browser collegati e riferire l’esito. Installare il plugin di dati non installa né attiva MCP.
 
-**Porta dentro gli errori dell'app (anteprima):** il [plugin Sentry](plugins/sentry/README.it.md), facoltativo, porta in Squadra riepiloghi ripuliti degli errori dalla tua connessione Sentry autorizzata, così scegli i problemi da analizzare e ne segui gli incarichi. Gratis · Sviluppo finanziato da memoranda: plugin gratuito per tutti. Provato solo con una connessione simulata; il collegamento reale a Sentry non è ancora verificato.
+**Porta dentro gli errori dell'app (anteprima):** il [plugin Sentry](plugins/sentry/README.it.md), facoltativo, porta in Squadra riepiloghi ripuliti degli errori dalla tua connessione Sentry autorizzata, così scegli i problemi da analizzare e ne segui gli incarichi. Gratis per tutti. Provato solo con una connessione simulata; il collegamento reale a Sentry non è ancora verificato.
 
 <a id="plugin-agent-instructions"></a>
 <details>
@@ -1090,12 +1090,6 @@ Squadra è gratuita e open source, e cresce grazie a chi la usa, la estende e la
 Se Squadra ti è utile, [lascia una stella su GitHub](https://github.com/dagoSte/squadra) ⭐ e sostienimi nello sviluppo con un contributo su Ko-fi.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3K52ADG60)
-
-### Sponsor
-
-<p><a href="https://memoranda.dev/it/"><img src="docs/images/memoranda-mark.png" alt="Logo di memoranda" width="64" height="64"></a></p>
-
-**[memoranda](https://memoranda.dev/it/)** sostiene lo sviluppo di Squadra. memoranda è la memoria condivisa dei tuoi agenti AI, con fonti, approvazioni e una storia verificabile delle decisioni.
 
 ### Dove si trova Squadra
 

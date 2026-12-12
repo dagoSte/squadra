@@ -5,9 +5,9 @@ analysis, and follow their linked tasks and recorded runs. This version has been
 tested with a **synthetic MCP transport only**. Real Sentry account/OAuth
 compatibility is pending; there is no claim of a successful live connection.
 
-**FREE · Sponsored by memoranda**
+**FREE**
 
-Development funded by memoranda. Free for all users. The plugin is distributed
+Free for all users. The plugin is distributed
 under the [MIT licence](LICENSE); the copied code retains its
 [MIT notice](SQUADRA-LICENSE).
 

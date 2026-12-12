@@ -5,9 +5,9 @@ analizzare e segui incarichi e prove collegati. Questa versione è verificata
 **solo con un trasporto MCP sintetico**: il collegamento OAuth a un account
 Sentry reale resta da provare. Non è dichiarata una compatibilità reale già verificata.
 
-**Gratis · Sviluppo finanziato da memoranda**
+**Gratis**
 
-Sviluppo finanziato da memoranda. Plugin gratuito per tutti. Il plugin è
+Plugin gratuito per tutti. Il plugin è
 distribuito con [licenza MIT](LICENSE); il codice copiato conserva la propria
 [licenza MIT](SQUADRA-LICENSE).
 

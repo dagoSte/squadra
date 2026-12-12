@@ -6,27 +6,27 @@
     "en": "App errors · Sentry"
   },
   "description": {
-    "it": "Gratis · Sviluppo finanziato da memoranda. Segui gli errori osservati e richiedi un incarico di analisi.",
-    "en": "FREE · Sponsored by memoranda. Follow observed errors and request an analysis task."
+    "it": "Gratis. Segui gli errori osservati e richiedi un incarico di analisi.",
+    "en": "FREE. Follow observed errors and request an analysis task."
   },
   "about": {
     "publisher": "Squadra contributors",
     "version": "0.1.8",
     "homepage": "https://github.com/dagoSte/squadra/tree/main/plugins/sentry",
     "tagline": {
-      "it": "Sviluppo finanziato da memoranda. Plugin gratuito per tutti.",
-      "en": "Development funded by memoranda. Free for all users."
+      "it": "Plugin gratuito per tutti.",
+      "en": "Free for all users."
     },
     "sections": [
       {
-        "id": "sponsorship",
+        "id": "price",
         "title": {
-          "it": "Gratis · Sviluppo finanziato da memoranda",
-          "en": "FREE · Sponsored by memoranda"
+          "it": "Gratis",
+          "en": "FREE"
         },
         "text": {
-          "it": "Sviluppo finanziato da memoranda. Plugin gratuito per tutti, con licenza MIT. Gli eventuali costi del servizio Sentry e del client restano separati.",
-          "en": "Development funded by memoranda. Free for all users under the MIT licence. Any Sentry service and client costs remain separate."
+          "it": "Plugin gratuito per tutti, con licenza MIT. Gli eventuali costi del servizio Sentry e del client restano separati.",
+          "en": "Free for all users under the MIT licence. Any Sentry service and client costs remain separate."
         }
       },
       {
