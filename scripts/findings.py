@@ -68,8 +68,12 @@ def validate_event(state, actor, data):
         # References must already be committed, including when replaying an old outcome.
         path = Path(state['root']) / 'registry.sqlite3'
         with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as connection:
-            row = connection.execute('SELECT seq, data FROM events WHERE id=? OR CAST(seq AS TEXT)=?',
-                                     (ref, ref)).fetchone()
+            # Use both unique indexes. SQLite may also match a numeric alias such
+            # as "01" or "1e0". Check the exact spelling on at most two rows.
+            rows = connection.execute('SELECT seq, id, data FROM events WHERE id=? OR seq=? ORDER BY seq',
+                                      (ref, ref))
+            row = next(((seq, data) for seq, event_id, data in rows
+                        if event_id == ref or str(seq) == ref), None)
         require(row is not None and row[0] <= state['event_count'], 'finding_ref_unknown')
         target = json.loads(row[1])
         run = state.get('runs', {}).get(target.get('id'), {})
