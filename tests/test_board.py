@@ -76,6 +76,51 @@ class Board(unittest.TestCase):
     def groups(self, text):
         return {m[1]: m[2] for m in re.finditer(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", text, re.M | re.S)}
 
+    def test_desktop_view_is_read_only_and_matches_status_and_acknowledgements(self):
+        def read():
+            with patch.object(Store, "project", side_effect=AssertionError("desktop must not project")):
+                return json.loads(self.cli("status", "--desktop"))
+
+        self.assertEqual(read()["confirmations"], [])
+        self.task(title="Private instructions never exported by desktop")
+        self.assertEqual(read()["confirmations"], [])
+        self.start()
+        self.report.write_text("Private body")
+        self.cli("send", "--actor", "C", "--to", "A", "--id", "note", "--body-file", str(self.report))
+        self.cli("ack", "--actor", "A", "--message", "note")
+        journal = self.root / "events.jsonl"
+        before = journal.read_bytes()
+        page = read()
+        self.assertEqual(set(page), {"schema", "status", "confirmations"})
+        self.assertEqual(page["schema"], 1)
+        full = self.cli("status", "--all")
+        self.assertEqual(page["status"].splitlines()[0], full.splitlines()[0])
+        for seat in self.state()["agents"].values():
+            name = "| {id} / {role} / {client} |".format(**seat)
+            self.assertEqual(page["status"].count(name), 1)
+            self.assertIn(name, full)
+        self.assertNotIn("Private", json.dumps(page))
+        self.assertEqual(len(page["confirmations"]), 1)
+        item = page["confirmations"][0]
+        self.assertEqual(item, {"id": "assign-T", "task": "T", "related_task": None,
+                                "ack": {"agent": "A", "utc": self.state()["messages"]["assign-T"]["ack"]["utc"]}})
+        self.assertEqual(journal.read_bytes(), before)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            parser().parse_args(["status", "--desktop", "--all"])
+
+    def test_desktop_view_keeps_standby_pause_and_related_messages_distinct(self):
+        self.task()
+        self.cli("send", "--actor", "C", "--to", "A", "--id", "note", "--task", "T", "--body-file", str(self.report))
+        self.cli("ack", "--actor", "A", "--message", "note")
+        self.cli("standby", "--actor", "C", "--agent", "Other", "--reason", "Away")
+        self.cli("pause", "--actor", "C", "--reason", "Synthetic pause")
+        page = json.loads(self.cli("status", "--desktop"))
+        self.assertIn("IN PAUSA", page["status"])
+        self.assertIn("| Other / reviewer / manual | - | STAND-BY · ", page["status"])
+        self.assertEqual(len(page["confirmations"]), 1)
+        item = page["confirmations"][0]
+        self.assertEqual((item["id"], item["task"], item["related_task"]), ("note", None, "T"))
+
     def test_empty_board_both_languages_and_read_only(self):
         before = {p.name: (hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns)
                   for p in self.root.iterdir() if p.is_file() and not p.name.endswith(("-wal", "-shm"))}

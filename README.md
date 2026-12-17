@@ -756,6 +756,8 @@ Relayed words, withdrawals and what never counts as a decision: [details](refere
 
 ### Waits, resources and presence
 
+`squadra status --desktop` reads the roster and task-related message acknowledgements at one revision. It returns JSON with `schema` 1, `status` and `confirmations`. Message bodies stay in the registry.
+
 Waits are computed when a view is read; defaults in seconds: **ACK 900**, **delivered 3600**, **reviewed 1800**, **heartbeat 1800**, **alive 300**. A warning never retries, reassigns or releases anything. Commands print the waits grouped, at most five; `squadra status --all` prints every one. Reserve gates, ports and databases before use. **Stand-by stops nothing:** it does not cancel processes, release resources, transfer roles or reassign work.
 
 Thresholds, presence calls and why every window should run the same version: [details](references/work.md#readme-protocol-details).

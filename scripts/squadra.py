@@ -709,7 +709,10 @@ def parser():
     commands = a.add_subparsers(dest="plugin_command", required=True)
     commands.add_parser("list")
     install = commands.add_parser("install"); install.add_argument("name")
-    a = sub.add_parser("status"); a.add_argument("--all", action="store_true", help="Print every wait and the full detailed table")
+    a = sub.add_parser("status")
+    details = a.add_mutually_exclusive_group()
+    details.add_argument("--desktop", action="store_true", help="Read a compact JSON roster and task acknowledgements from a single revision")
+    details.add_argument("--all", action="store_true", help="Print every wait and the full detailed table")
     a = sub.add_parser("doctor")
     mode = a.add_mutually_exclusive_group()
     mode.add_argument('--quick', action='store_true', help='Read-only anchor, suffix and demanded-cache checks; not a full audit')
@@ -860,6 +863,24 @@ def inbox(state, agents, everything=False, message=None):
     rows = Inbox(state["messages"][key] for key in keys if key in shown)
     rows.total, rows.pending = len(keys), len(pending)
     return rows
+
+
+def desktop_status(state):
+    """Only fields consumed by Desktop's History reader, in the same snapshot."""
+    from registry import cell
+    agents = state["agents"]
+    lines = [board(state).splitlines()[0], "| Window / role | Task | State |", "|---|---|---|"]
+    for a in agents.values():
+        roster = cell(" / ".join((a["id"], a["role"], a["client"])))
+        flag = "STAND-BY · " if standby(state, a["id"]) else ""
+        lines.append(f"| {roster} | - | {flag}|")
+    confirmations = []
+    for row in inbox(state, list(agents), everything=True) if agents else ():
+        ack = row.get("ack")
+        if ack and (row.get("task") or row.get("related_task")):
+            confirmations.append({"id": row["id"], "task": row.get("task"), "related_task": row.get("related_task"),
+                                  "ack": {"agent": ack["agent"], "utc": ack["utc"]}})
+    return {"schema": 1, "status": "\n".join(lines), "confirmations": confirmations}
 
 
 def dispatch(a, store):
@@ -1830,6 +1851,10 @@ def _main(argv=None, receipt=None):
                 raise Error("Unknown task: " + a.task)
             print(json.dumps(balance.calculate(state, events, a.task, balance.collect_usage(events, state), reference),
                              ensure_ascii=False, indent=2))
+            return 0
+        if a.command == "status" and a.desktop:
+            store = Store(workspace_path(a.root), read_only=True)
+            print(json.dumps(desktop_status(store.view()), ensure_ascii=False, separators=(",", ":")))
             return 0
         if a.command == "board":
             store = Store(workspace_path(a.root), read_only=True)

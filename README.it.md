@@ -758,6 +758,8 @@ Parole riferite, ritiri e che cosa non vale mai come decisione: [dettagli](refer
 
 ### Attese, risorse e presenza
 
+`squadra status --desktop` legge ruoli e conferme di messaggi associati ai lavori in una sola revisione. Restituisce JSON con `schema` 1, `status` e `confirmations`. I testi dei messaggi restano nel registro.
+
 Le attese si calcolano quando una vista viene letta; valori predefiniti in secondi: **ACK 900**, **delivered 3600**, **reviewed 1800**, **heartbeat 1800**, **alive 300**. Un avviso non riprova, non riassegna e non rilascia nulla. I comandi stampano le attese raggruppate, al massimo cinque; `squadra status --all` le stampa tutte. Riserva gate, porte e database prima di usarli. **Lo stand-by non ferma nulla:** non annulla processi, non rilascia risorse, non trasferisce ruoli e non riassegna lavoro.
 
 Soglie, chiamate di presenza e perché tutte le finestre dovrebbero usare la stessa versione: [dettagli](references/work.md#readme-protocol-details), in inglese.
