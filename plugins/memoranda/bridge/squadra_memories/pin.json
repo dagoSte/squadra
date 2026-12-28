@@ -2888,8 +2888,8 @@
     },
     {
       "label": "squadra 3.16.1",
-      "registry_py_sha256": "074679d468016a99b094b140ad7e968e32d46b7682c0604e38ba2413de5dd4e0",
-      "source_commit": "644e2dc8b3cbdd7cd24358b5f23e5f83aeb6f92f",
+      "registry_py_sha256": "4d4336c5f0c4fdc09a71d8c00ffa41df672b30ccae738c7e9733a41c25700e7f",
+      "source_commit": "13ebf8e6d3e7de35ff9f22dac4421b6bd80f6320",
       "kinds": [
         "access.probe",
         "ack",
