@@ -2860,6 +2860,13 @@ def abandonment_observation(value, run_id):
     return value
 
 
+def recorded_folder(root, area, name):
+    """The folder an event names inside candidates/ or runs/: directly in it, judged before the disk is read."""
+    require(isinstance(name, str) and name not in {"", ".."} and Path(name).name == name,
+            "Not the name of a folder directly inside " + area)
+    return Path(root) / area / name
+
+
 def run_lease_paths(root, run_id):
     key = digest(run_id.encode())
     folder = Path(root) / "run-leases"
@@ -2920,8 +2927,7 @@ def validate_abandonment_files(store, run, data):
     _, _, _, terminal = run_lease_paths(store.root, run["id"])
     require(not os.path.lexists(terminal), "A terminal result receipt exists; abandonment cannot erase it")
     _owned_process_gone(store, run, "abandonment")
-    folder = store.root / "runs" / run["id"]
-    require(folder.parent == store.root / "runs", "Unsafe run folder")
+    folder = recorded_folder(store.root, "runs", run["id"])
     if os.path.lexists(folder):
         import stat
         require(stat.S_ISDIR(folder.lstat().st_mode), "Unsafe run folder")
@@ -2958,8 +2964,7 @@ def _owned_process_gone(store, run, action):
 def _run_files(store, run):
     """Regular files a run left in its folder, by name, among RECONCILE_FILES."""
     import stat
-    folder = store.root / "runs" / run["id"]
-    require(folder.parent == store.root / "runs", "Unsafe run folder")
+    folder = recorded_folder(store.root, "runs", run["id"])
     if not os.path.lexists(folder):
         return {}
     require(stat.S_ISDIR(folder.lstat().st_mode), "Unsafe run folder")
@@ -3867,7 +3872,7 @@ class Store:
             try:
                 # A linked or non-directory posta/ is refused before the first file is written, not after, and an
                 # export never overwrites the only copy of events a journal rollback lost (JournalRollback).
-                from registry_projections import _folder, _journal_tail
+                from registry_projections import _day, _folder, _journal_tail, render_daily
                 _folder(self.root)
                 _journal_tail(self, self.root, None)
                 self.db.execute("BEGIN")
@@ -3876,8 +3881,7 @@ class Store:
                 state['tasks'] = plain(self.resolved(state)['tasks'])
                 state.pop("root", None)
                 self.db.execute("COMMIT")
-                atomic(self.root / "state.json", (canonical(state) + "\n").encode())
-                atomic(self.root / "events.jsonl", b"".join((canonical(e) + "\n").encode() for e in events))
+                # Render every view before replacing the first file: a refused event leaves the previous export whole.
                 # Join once to avoid repeatedly copying growing strings.
                 mail = ["# Squadra — posta condivisa\n\nRegistro SQLite autorevole; consegna e ACK sono distinti.\n"]
                 for m in state["messages"].values():
@@ -3885,20 +3889,19 @@ class Store:
                     label = "INFO · " if m.get("info") is True else ""
                     mail.append(f"\n## {md_inline(m['id'])} · {md_inline(m['from'])} → {md_inline(m['to'])} · {label}ACK {ack}"
                                 f"\n\n{md_block(str(m['body']))}\n")
-                atomic(self.root / "squadra-posta.md", "".join(mail).encode())
                 daily = {}
                 for e in events:
-                    day = e["utc"][:10]
-                    from registry_projections import render_daily
-                    daily.setdefault(day, ["# Squadra — scambi del giorno UTC\n\nProiezione ricostruibile del registro comune; non una seconda fonte.\n"]).append(render_daily(e))
-                folder = self.root / "posta"
-                for day, parts in daily.items():
-                    atomic(folder / ("exchange-" + day + ".md"), "".join(parts).encode())
+                    daily.setdefault(_day(e), ["# Squadra — scambi del giorno UTC\n\nProiezione ricostruibile del registro comune; non una seconda fonte.\n"]).append(render_daily(e))
                 summary_state = wait_view({**state, 'root': str(self.root)}, wait_facts(events))
                 summary_attention = attention(summary_state)
+                summary = table(summary_state, events=events, attention_value=summary_attention, advice=True)
+                atomic(self.root / "state.json", (canonical(state) + "\n").encode())
+                atomic(self.root / "events.jsonl", b"".join((canonical(e) + "\n").encode() for e in events))
+                atomic(self.root / "squadra-posta.md", "".join(mail).encode())
+                for relative, parts in daily.items():
+                    atomic(self.root / relative, "".join(parts).encode())
                 self._summary_context = summary_state, summary_attention
-                atomic(self.root / "stato.md", (table(summary_state, events=events,
-                       attention_value=summary_attention, advice=True) + "\n").encode())
+                atomic(self.root / "stato.md", (summary + "\n").encode())
                 from registry_projections import mark_full_export
                 mark_full_export(self, events[-1]['seq'] if events else 0,
                                  events[-1]['hash'] if events else '0' * 64, locked=True)

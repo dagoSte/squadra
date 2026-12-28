@@ -8,17 +8,18 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from registry import (Error, canonical, digest, git, git_probe, git_process, git_blob_id,
-                      git_blobs, git_object_format, plain, require, snapshot)
+from registry import (ARTIFACT_DIGEST, Error, canonical, digest, git, git_probe, git_process, git_blob_id,
+                      git_blobs, git_object_format, plain, recorded_folder, require, snapshot)
 from storage_reuse import ReuseError, dedupe_tree, place, reuse_index
 
 
+def candidate_folder(root, sha):
+    require(root is not None and isinstance(sha, str) and ARTIFACT_DIGEST.fullmatch(sha), 'Invalid frozen candidate address')
+    return recorded_folder(Path(root).resolve(), 'candidates', sha)
+
+
 def repository(task, root):
-    frozen = task['delivery']['frozen']
-    require(root is not None and isinstance(frozen.get('sha256'), str) and
-            len(frozen['sha256']) == 64 and all(c in '0123456789abcdef' for c in frozen['sha256']),
-            'Invalid frozen candidate address')
-    path = Path(root).resolve() / 'candidates' / frozen['sha256'] / 'repo'
+    path = candidate_folder(root, task['delivery']['frozen'].get('sha256')) / 'repo'
     require(path.resolve().is_relative_to(Path(root).resolve() / 'candidates'),
             'Frozen candidate must remain inside this registry')
     return path

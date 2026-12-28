@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from registry import (Error, TASK_FIELDS, WAIT_SECONDS, apply, canonical, digest, git,
-                      now, plain, require, run_count, run_lease_paths, standby,
+                      now, plain, recorded_folder, require, run_count, run_lease_paths, standby,
                       validate, validate_cross_client, _owned_process_gone, _private_run_file)
 
 
@@ -82,8 +82,7 @@ def run_observation(root, run):
         _owned_process_gone(SimpleNamespace(root=root), run, 'replacement')
         record = json.loads(_private_run_file(metadata))
         require(record.get('phase') in {'not-started', 'disposed'} or record.get('pgid'), 'Unobserved launch')
-        folder = root / 'runs' / run['id']
-        require(folder.parent == root / 'runs', 'Unsafe run path')
+        folder = recorded_folder(root, 'runs', run['id'])
         for name in ('stdout.log', 'stderr.log', 'reply.txt'):
             path = folder / name
             require(not path.is_symlink() and (not path.exists() or path.stat().st_size == 0), 'Run has results')

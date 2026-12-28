@@ -343,14 +343,15 @@ def _regenerate(store, canonical, previous=None):
     root = Path(store.root)
     _journal_tail(store, root, None)
     events = store.events()
+    # Judge every day before replacing the first file.
+    daily = {}
+    for event in events:
+        daily.setdefault(_day(event), []).append(event)
     _folder(root)
     store.db.execute("DELETE FROM derived_projection_files")
     _atomic_parts(root / "events.jsonl", ((canonical(event) + "\n").encode() for event in events))
     _atomic_parts(root / "squadra-posta.md", chain([MAIL_HEADER.encode()], (
         render_daily(event).encode() for event in events if _mail(event))))
-    daily = {}
-    for event in events:
-        daily.setdefault(_day(event), []).append(event)
     for relative, rows in daily.items():
         _atomic_parts(root / relative, chain([DAY_HEADER.encode()], (render_daily(event).encode() for event in rows)))
     for relative in ["events.jsonl", "squadra-posta.md", *daily]:

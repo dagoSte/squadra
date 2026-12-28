@@ -1,4 +1,5 @@
 """Recorded recovery points and conservative, preview-first storage maintenance."""
+from contextlib import suppress
 import datetime as dt
 import json
 import os
@@ -8,7 +9,7 @@ import sqlite3
 import stat
 import uuid
 
-from registry import Error, Store, atomic, canonical, digest, now, plain, require
+from registry import Error, Store, atomic, canonical, digest, now, plain, recorded_folder, require
 
 OMITTED = ['state.json', 'posta', 'squadra-posta.md', 'stato.md']
 FORM = 'squadra-checkpoint-compact/1'
@@ -31,6 +32,37 @@ def safe_path(value):
     for part in [*reversed(path.parents), path]:
         require(not part.is_symlink(), 'Storage path contains a symlink: ' + str(part))
     return path
+
+
+def entry_folder(root, kind, name):
+    """The one folder a recorded candidate, run or quarantined copy may occupy, reached through no link.
+
+    plan() asks before looking at the folder and purge() again before removing it, so a name that
+    an event carries never selects anything else.
+    """
+    if kind == 'candidate':
+        from frozen_candidate import candidate_folder
+        path = candidate_folder(root, name)
+    elif kind == 'run':
+        path = recorded_folder(root, 'runs', name)
+    else:
+        path = recorded_folder(root, 'candidates', os.path.basename(name))
+        require(str(path) == name and path.name.startswith('damaged-'), 'Not a quarantined candidate of this registry')
+    return safe_path(path)
+
+
+def removable(root, row, verified):
+    """Judge one plan row again just before its removal; the reason it must stay, or None."""
+    try:
+        if row['kind'] in {'checkpoint', 'save'}:
+            require(row['path'] in map(str, verified.values()), 'Not a verified recovery point of this registry')
+            safe_path(row['path'])
+        else:
+            name = {'candidate': row.get('sha256'), 'run': os.path.basename(row['path'])}.get(row['kind'], row['path'])
+            require(str(entry_folder(root, row['kind'], name)) == row['path'], 'Not the recorded folder of this registry')
+    except (Error, OSError, ValueError) as exc:
+        return str(exc)
+    return None
 
 
 def tree_facts(path):
@@ -244,10 +276,12 @@ def protections(store, *, policy=None, at=None, verified=None):
             protected.add(Path(task['repo']).resolve())
             sha = task.get('delivery', {}).get('frozen', {}).get('sha256')
             if sha:
-                protected.add(store.root / 'candidates' / sha)
+                with suppress(Error):  # plan() lists a refused name as ignored
+                    protected.add(recorded_folder(store.root, 'candidates', sha))
     for run in state['runs'].values():
         if run['status'] in LIVE:
-            protected.add(store.root / 'runs' / run['id'])
+            with suppress(Error):
+                protected.add(recorded_folder(store.root, 'runs', run['id']))
             protected.add(store.root / 'run-leases')
 
     def reasons(path, utc=None):
@@ -270,15 +304,27 @@ def protections(store, *, policy=None, at=None, verified=None):
 def plan(store, *, policy=None, at=None, _guard=None):
     guard = protections(store, policy=policy, at=at) if _guard is None else _guard
     state, points, configured, at = guard['state'], guard['points'], guard['configured'], guard['at']
-    verified, ignored = guard['verified'], guard['ignored']
+    verified, ignored = guard['verified'], list(guard['ignored'])
     rows = []
 
+    def located(kind, name):
+        """The entry's folder when it exists in its place; a refused name is listed as ignored and never opened."""
+        try:
+            path = entry_folder(store.root, kind, name)
+            return path if path.is_dir() else None
+        except (Error, OSError, ValueError, TypeError) as exc:
+            ignored.append({'path': str(name), 'reason': str(exc)})
+            return None
+
     def add(path, kind, utc, extra=None):
-        path = safe_path(path)
         if not path.is_dir() or any(row['path'] == str(path) for row in rows):
             return
         reasons = guard['reasons'](path, utc)
-        facts = tree_facts(path)
+        try:
+            facts = tree_facts(path)
+        except (Error, OSError) as exc:
+            ignored.append({'path': str(path), 'reason': str(exc)})
+            return
         rows.append({'path': str(path), 'kind': kind, 'eligible': not reasons, 'protected': reasons,
                      **facts, **(extra or {})})
 
@@ -289,19 +335,18 @@ def plan(store, *, policy=None, at=None, _guard=None):
     candidates, retired = candidate_records(store)
     for task in candidates:
         sha = task['delivery']['frozen']['sha256']
-        path = store.root / 'candidates' / sha
-        if sha not in retired and path.exists():
+        path = located('candidate', sha) if sha not in retired else None
+        if path is not None:
             event = next(e for e in reversed(store.events()) if e['kind'] == 'deliver'
                          and e['data'].get('frozen', {}).get('sha256') == sha)
             add(path, 'candidate', event['utc'], {'sha256': sha, 'task': task['id']})
     for run in state['runs'].values():
         if run['status'] in LIVE:
             continue
-        path = store.root / 'runs' / run['id']
+        path = located('run', run['id'])
+        if path is None:
+            continue
         try:
-            safe_path(path)
-            if not path.is_dir():
-                continue
             files = [p for p in path.rglob('*') if p.is_file() or p.is_symlink()]
             references = {ref['sha256'] for ref in run.get('artifacts', [])}
             if not files or any(p.is_symlink() or digest(p.read_bytes()) not in references or
@@ -315,12 +360,9 @@ def plan(store, *, policy=None, at=None, _guard=None):
     for item in state['outputs']:
         action = item.get('candidate_action', {})
         if action.get('quarantine'):
-            path = Path(action['quarantine'])
-            if path.parent == store.root / 'candidates' and path.name.startswith('damaged-'):
-                try:
-                    add(path, 'quarantine', item['utc'])
-                except (Error, OSError):
-                    pass
+            path = located('quarantine', action['quarantine'])
+            if path is not None:
+                add(path, 'quarantine', item['utc'])
     eligible = [r for r in rows if r['eligible']]
     return {'root': str(store.root), 'at': at, 'policy': configured, 'entries': rows, 'ignored': ignored,
             'logical_bytes': sum(r['logical'] for r in eligible),
@@ -373,6 +415,10 @@ def purge(store, actor=None, reason=None, *, apply=False, policy=None, expected=
             boundary = journal_head()
             batch = protections(store, policy=policy, at=current['at'], verified=guard['verified'])
             for row in paths:
+                refused = removable(store.root, row, guard['verified'])
+                if refused:
+                    kept.append({'path': row['path'], 'protected': [refused]})
+                    continue
                 require(tree_facts(row['path'])['signature'] == row['signature'], 'Storage target changed')
                 target = Path(row['path'])
                 # Hide the target during the final protection check and removal.
