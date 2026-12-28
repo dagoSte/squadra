@@ -176,6 +176,8 @@ def included_files(repo, includes):
 
 
 LONG_GIT_SECONDS = 3600
+# Colours or a shorter context, if the person prefers them, would make a patch that cannot be applied.
+PATCH = ("diff", "--binary", "--no-ext-diff", "--no-color", "--unified=3")
 
 
 def save(store, destination, repos=None, includes=None, temporary=False, declared_offsite=None, name_allowance=None):
@@ -264,10 +266,10 @@ def save(store, destination, repos=None, includes=None, temporary=False, declare
                         temporary_bundle = folder / 'history.reuse'
                         place(source, temporary_bundle, sha256=sha, readonly=True)
                         os.replace(temporary_bundle, bundle)
-            staged_patch = git(repo, "diff", "--cached", "--binary", "--no-ext-diff")
+            staged_patch = git(repo, *PATCH, "--cached")
             require(index(repo) == old_index, "Index changed after staged private-key check")
             (folder / "index.patch").write_bytes(staged_patch)
-            (folder / "worktree.patch").write_bytes(git(repo, "diff", "--binary", "--no-ext-diff"))
+            (folder / "worktree.patch").write_bytes(git(repo, *PATCH))
             untracked = {repo / os.fsdecode(p) for p in git(repo, "ls-files", "--others", "--exclude-standard", "-z").split(b'\0')
                          if p and not inside(repo / os.fsdecode(p), store.root)}
             copied, excluded = [], []
@@ -377,7 +379,8 @@ def restore_check(package, destination):
             for filename, extra in [("index.patch", ["--index"]), ("worktree.patch", [])]:
                 patch = source / filename
                 if patch.stat().st_size:
-                    git(repo, "apply", *extra, str(patch), timeout=LONG_GIT_SECONDS)
+                    # The spaces at the end of a line are the person's work: neither refused nor removed.
+                    git(repo, "apply", "--whitespace=nowarn", *extra, str(patch), timeout=LONG_GIT_SECONDS)
             for entry in row["files"]:
                 rel = entry["path"]; path = repo / rel
                 require(not Path(rel).is_absolute() and '..' not in Path(rel).parts and inside(path.resolve(), repo), "Escaping restore file")
