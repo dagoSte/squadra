@@ -166,7 +166,8 @@ def atomic(path, data):
 
 def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None, stdout=None):
     """Run internal Git with the programs a project can name disabled: hooks, monitors, filters, comparison and
-    signature programs, and those that would fetch a missing object. The projects inside it count too."""
+    signature programs, those of the automatic maintenance, and those that would fetch a missing object.
+    The projects inside it count too."""
     import time
     started = time.monotonic()
     arguments = list(args)
@@ -193,14 +194,16 @@ def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None,
     environment = dict(os.environ, **extra)
     prefix = ['git', '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
               '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false', '-c', 'diff.submodule=short',
-              '-c', 'log.showSignature=false', '-c', 'core.alternateRefsCommand=:']
+              '-c', 'log.showSignature=false', '-c', 'core.alternateRefsCommand=:',
+              '-c', 'maintenance.auto=false', '-c', 'gc.auto=0']
 
     def inspect(folder, *query, env=environment):
         left = None if timeout is None else max(0.001, timeout - (time.monotonic() - started))
         return subprocess.run([*prefix, *query], cwd=folder, env=env, capture_output=True, timeout=left)
 
-    filters = ['config', '--null', '--name-only', '--get-regexp', r'^filter\..*\.(clean|smudge|process|required)$']
-    results = [inspect(repo, *arguments[:command], *filters)]
+    # Every name, chosen here: a search by pattern skips the names that are not text in the current language.
+    names = ['config', '--null', '--name-only', '--list']
+    results = [inspect(repo, *arguments[:command], *names)]
     if results[0].returncode in (0, 1) and verb in {'add', 'checkout', 'commit', 'describe', 'diff', 'stash', 'status'}:
         # These compare the files of the projects inside this one, each with its own settings.
         apart = {key: value for key, value in environment.items()
@@ -214,7 +217,7 @@ def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None,
             if identity in seen:
                 continue
             if seen:
-                results.append(inspect(place, *filters, env=apart))
+                results.append(inspect(place, *names, env=apart))
             seen.add(identity)
             # Outside a project there is no list, and nothing inside either.
             listed = inspect(place, 'ls-files', '--stage', '-z', '--', ':/', env=apart).stdout
@@ -226,15 +229,19 @@ def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None,
         if inspected.returncode not in (0, 1):
             return subprocess.CompletedProcess([*prefix, *arguments], inspected.returncode, b'',
                                                b'Cannot inspect Git filter configuration: ' + inspected.stderr)
-    drivers = {key.rsplit(b'.', 1)[0] for inspected in results for key in inspected.stdout.split(b'\0') if key}
+    # Filters, and the hooks that Git 2.54 and later read from the settings: hooksPath does not reach them.
+    program = re.compile(rb'(filter\..*)\.(?:clean|smudge|process|required)|(hook\..*)\.(?:command|event|enabled)', re.DOTALL)
+    found = {match[1] or match[2] for inspected in results for match in map(program.fullmatch, inspected.stdout.split(b'\0'))
+             if match}
     overrides = []
-    if drivers:
-        extra.update(SQUADRA_GIT_FILTER_PROGRAM='', SQUADRA_GIT_FILTER_REQUIRED='false')
+    if found:
+        extra.update(SQUADRA_GIT_NO_PROGRAM='', SQUADRA_GIT_FALSE='false')
         environment = dict(os.environ, **extra)
-        for driver in sorted(drivers):
-            for name in ('clean', 'smudge', 'process', 'required'):
-                variable = 'SQUADRA_GIT_FILTER_REQUIRED' if name == 'required' else 'SQUADRA_GIT_FILTER_PROGRAM'
-                overrides.append('--config-env=' + os.fsdecode(driver) + '.' + name + '=' + variable)
+        for name in sorted(found):
+            for key, variable in ((('enabled', 'SQUADRA_GIT_FALSE'),) if name.startswith(b'hook.') else
+                                  (*((key, 'SQUADRA_GIT_NO_PROGRAM') for key in ('clean', 'smudge', 'process')),
+                                   ('required', 'SQUADRA_GIT_FALSE'))):
+                overrides.append('--config-env=' + os.fsdecode(name) + '.' + key + '=' + variable)
     remaining = None if timeout is None else max(0.001, timeout - (time.monotonic() - started))
     output = {'capture_output': True} if stdout is None else {'stdout': stdout, 'stderr': subprocess.PIPE}
     return subprocess.run([*prefix, *arguments[:command], *overrides, *arguments[command:]],

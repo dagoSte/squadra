@@ -5,7 +5,7 @@ Every Squadra release, newest first. The README keeps the newest release and the
 **3.16.1 — three safety fixes: update every window**
 
 - **Cleanup, export and daily mail stay inside the registry.** `storage purge` only removes folders in their own place: anything else is listed as ignored, with the reason, and is neither opened nor removed. The daily mail is written only in its own folder. `export` checks everything before it writes, so a refusal leaves the previous export whole.
-- **Reading a project starts none of its programs.** When Squadra reads a project with Git, the programs named in that project's settings stay off, in the projects inside it too. Your own Git settings keep working. In a partial clone Squadra no longer downloads missing files while it reads: you see Git's error instead.
+- **Reading a project starts none of its programs.** When Squadra reads a project with Git, the programs named in that project's settings stay off, in the projects inside it too. Git hooks written in the settings stay off as well, yours included, as the ones in a folder already did. Your other Git settings keep working. In a partial clone Squadra no longer downloads missing files while it reads: you see Git's error instead.
 - **A read by Claude stays in the delivered copy.** The reading tools work there and in the folders you added to your Claude settings; a request reaches Claude as text only. Your sign-in keeps working.
 - **Update every window, then reinstall the Store plugins.** Only an updated window is protected. The journal format is unchanged and 3.16.0 windows still read the registry.
 
