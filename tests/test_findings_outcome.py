@@ -78,6 +78,18 @@ class Findings(Fixture, unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn('finding_ref_wrong_task', err)
 
+    def test_sequence_references_require_the_exact_committed_number(self):
+        self.reviewed()
+        proof = next(e for e in self.store.events() if e['kind'] == 'run.end')
+        number = str(proof['seq'])
+        for ref in ('0' + number, '+' + number, number + '.0', number + 'e0', '9' * 200):
+            with self.subTest(ref=ref):
+                rc, _, err = self.outcome(outcome='fixed', ref=ref)
+                self.assertEqual(rc, 1)
+                self.assertIn('finding_ref_unknown', err)
+        rc, _, err = self.outcome(outcome='fixed', ref=number)
+        self.assertEqual(rc, 0, err)
+
     def test_check_and_checklist_warn_without_blocking_the_normal_close(self):
         self.reviewed()
         rc, result, err = run(self.root, 'check', '--actor', 'C', '--task', 'T')
