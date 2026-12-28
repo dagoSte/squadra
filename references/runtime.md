@@ -39,11 +39,16 @@ Codex: JSONL, a read-only sandbox for reviews/workspace-write for builds,
 approval_policy never; reviews ignore user config, require a schema and refuse checkouts
 with `.codex/config.toml` to avoid unexamined project MCPs. Reviews run on a clean copy;
 native authentication is preserved. Claude: JSON, safe-mode reviews that load user settings only
-(`--setting-sources user`, so a delivered copy's `.claude/settings*.json` never applies), Read/Glob/Grep only,
-empty and strict MCP, dontAsk, no Chrome; builds use acceptEdits without a global permission
-bypass. These profiles are not a security boundary against a hostile user of the same
-account; do not claim they protect every file on disk. The reviewer's shell probes run
-separately in isolated synthetic copies.
+(`--setting-sources user`, so a delivered copy's `.claude/settings*.json` never applies),
+Read/Glob/Grep only and only in the delivered copy (`blockReadsOutsideWorkingDirectories`, Claude
+Code 2.1.257 or later; an older one denies what no rule of yours allows), empty and strict MCP,
+dontAsk, no Chrome; builds use acceptEdits without a global permission bypass. Folders listed in
+`additionalDirectories` of your own Claude settings stay readable. A request reaches Claude as text
+only: each at sign is sent as `\u0040`, a first line says so, `input.txt` keeps the original and the
+run's `input_sent` records the rule and the digest of what was sent. Codex receives `input.txt`
+unchanged, and its read-only sandbox stops writes, not reads of other files. These profiles are not
+a security boundary against a hostile user of the same account; do not claim they protect every file
+on disk. The reviewer's shell probes run separately in isolated synthetic copies.
 
 A valid result requires a session UUID and an actually completed turn, the expected native
 exit code, a non-empty response and, for reviews, well-formed verdict/summary/findings/

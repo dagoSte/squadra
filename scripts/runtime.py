@@ -14,7 +14,7 @@ import tempfile
 import time
 import uuid
 
-from registry import (Error, require, snapshot, now, atomic, canonical, counts_match, executed_tests, run_lease,
+from registry import (Error, require, snapshot, now, atomic, canonical, counts_match, digest, executed_tests, run_lease,
                       run_lease_paths, shared_record, validate)
 
 # A measured process gets HOME and TMPDIR in a private folder outside the registry: Unix socket paths stop
@@ -146,6 +146,23 @@ CURSOR_REFUSAL = ("Squadra does not launch cursor-agent: Cursor runs team, user 
                   "utente e azienda senza sandbox. Le finestre Cursor lavorano in modo interattivo")
 
 
+# Honored whatever the user's own permissions allow; a Claude that predates the setting still denies what no rule allows.
+CLAUDE_READ_SETTINGS = json.dumps({"permissions": {"blockReadsOutsideWorkingDirectories": True}})
+AT_SIGN = "\\u0040"
+AT_NOTE = "Every at sign of this request is written as " + AT_SIGN + "."
+
+
+def client_input(client, prompt):
+    """The text a client receives, and its record when it differs from the kept prompt.
+
+    Claude gives at signs a meaning of their own; a request is only text.
+    """
+    if client != "claude" or "@" not in prompt:
+        return prompt, None
+    sent = AT_NOTE + "\n" + prompt.replace("@", AT_SIGN)
+    return sent, {"at_sign": AT_SIGN, "first_line": AT_NOTE, "sha256": digest(sent.encode())}
+
+
 def cli_command(client, mode, folder, model=None, executable=None, effort=None):
     if client == "cursor":
         raise Error(CURSOR_REFUSAL)
@@ -166,7 +183,7 @@ def cli_command(client, mode, folder, model=None, executable=None, effort=None):
         if mode == "read":
             # The read runs inside the delivered copy: its .claude/settings*.json are the builder's, so only user settings load.
             args += ["--setting-sources", "user", "--safe-mode", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-                     "--tools", "Read,Glob,Grep", "--allowedTools", "Read,Glob,Grep",
+                     "--tools", "Read,Glob,Grep", "--settings", CLAUDE_READ_SETTINGS,
                      "--permission-mode", "dontAsk", "--no-chrome", "--json-schema", json.dumps(REVIEW_SCHEMA)]
         else:
             args += ["--permission-mode", "acceptEdits"]
@@ -328,7 +345,6 @@ def _execute_owned(store, actor, task_id, argv, mode, prompt, timeout, gate, exe
         accept(state, actor, model_selection)
     require(1 <= timeout <= 86400, "Timeout must be explicit and bounded")
     if task.get("plan"):
-        from registry import digest
         path = Path(task["plan"]["original"])
         require(path.is_file() and digest(path.read_bytes()) == task["plan"]["sha256"], "Original plan changed; re-register/review it")
     frozen = task.get('delivery', {}).get('frozen')
@@ -361,6 +377,7 @@ def _execute_owned(store, actor, task_id, argv, mode, prompt, timeout, gate, exe
         require(mode == 'proof', 'Only proof runs may serve additional tasks')
         shared, covers = shared_record(state, task_id, also, before, argv, gate, expected_rc, covers or [])
     folder = store.root / "runs" / run_id
+    sent, input_sent = prompt, None
     if mode in {"read", "build"}:
         require(prompt is not None, "Model run requires a prompt file")
         if mode == "read":
@@ -369,6 +386,7 @@ def _execute_owned(store, actor, task_id, argv, mode, prompt, timeout, gate, exe
         else:
             prompt = ("Build only your scoped assignment. Do not commit, push or publish. "
                       "Report changed files, meaningful tests and any denied operation.\n" + prompt)
+        sent, input_sent = client_input(agent["client"], prompt)
         selected_model = model_selection['model'] if model_selection else agent.get('model') or None
         selected_effort = model_selection['effort'] if model_selection else None
         argv = cli_command(agent["client"], mode, folder, selected_model, executable, effort=selected_effort)
@@ -391,6 +409,8 @@ def _execute_owned(store, actor, task_id, argv, mode, prompt, timeout, gate, exe
     if model_selection:
         record.update(requested_model=model_selection['model'], requested_effort=model_selection['effort'],
                       model_selection=model_selection)
+    if input_sent:
+        record["input_sent"] = input_sent
     if probe_frozen:
         record["frozen_copy"] = True
     record["lease_version"] = 1
@@ -426,7 +446,11 @@ def _execute_owned(store, actor, task_id, argv, mode, prompt, timeout, gate, exe
         if mode in {"read", "build"}:
             result["cli_version"] = version.stdout.strip()
         (folder / "input.txt").write_text(prompt or "")
-        with (folder / "stdout.log").open("wb") as stdout, (folder / "stderr.log").open("wb") as stderr, (folder / "input.txt").open("rb") as stdin:
+        with (folder / "stdout.log").open("wb") as stdout, (folder / "stderr.log").open("wb") as stderr, (
+                tempfile.TemporaryFile() if input_sent else (folder / "input.txt").open("rb")) as stdin:
+            if input_sent:
+                stdin.write(sent.encode())
+                stdin.seek(0)
             options = {"start_new_session": True} if os.name != "nt" else {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
             atomic(lease_metadata, canonical({"run": run_id, "phase": "launching", "pgid": None}).encode())
             if os.name != "nt":
