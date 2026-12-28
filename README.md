@@ -13,7 +13,7 @@ Coordinate Claude Code, Codex and Cursor with shared tasks, independent reviews 
 
 **Free and open source** — MIT licence, no account, everything runs on your machine.
 
-**Version 3.16.0** · Python 3.12+ · macOS / POSIX
+**Version 3.16.1** · Python 3.12+ · macOS / POSIX
 
 **English** · [Italiano](README.it.md) · [Privacy](PRIVACY.md)
 
@@ -1016,6 +1016,20 @@ Static, behavioral and dependency checks, excluding `tests/`. Passing means no H
 <a id="news"></a>
 ## What's new
 
+**3.16.1 — three safety fixes: update every window**
+
+- **Cleanup and export stay inside the registry.** `storage purge` only removes folders in their own place: anything else is listed as ignored, with the reason, and is neither opened nor removed. `export` checks everything before it writes, so a refusal leaves the previous export whole.
+- **Reading a project starts none of its programs.** When Squadra reads a project with Git, the programs named in that project's settings stay off, in the projects inside it too. Your own Git settings keep working. In a partial clone Squadra no longer downloads missing files while it reads: you see Git's error instead.
+- **A read by Claude stays in the delivered copy.** The reading tools work only there, and a request reaches Claude as text only. Your sign-in keeps working.
+- **Update every window, then reinstall the Store plugins.** Only an updated window is protected. The journal format is unchanged and 3.16.0 windows still read the registry.
+
+**Watch the two-minute film of what's new in 3.10.2 — turn the sound on in the player:**
+
+https://github.com/user-attachments/assets/6ea747a5-a993-4aa7-a58d-1b2b7f908720
+
+<details>
+<summary><strong>Earlier versions</strong></summary>
+
 **3.16.0 — reads that look beyond the code, findings that are settled, lessons that travel**
 
 Code written by agents can pass every test and still be wrong. In 3.16.0 the reader checks magnitudes, history and the actual request; every finding gets an outcome; a requirement's tests must fail without the change; lessons stop repeating themselves and can live with the code; and «faster next time» becomes a measurement.
@@ -1029,12 +1043,6 @@ Code written by agents can pass every test and still be wrong. In 3.16.0 the rea
 - **How it was checked.** Three lanes built in parallel by two Codex windows and one Claude window, each read by the other model. The reads reproduced two grave defects before release, a link that let a promotion write outside the repository and a registry name that could overwrite another registry's lesson; both were fixed with tests red before and green after, and re-read. More than 2590 tests in the full suite. The ideas behind the lens and the five improvements come from public MIT-licensed skills (laulauraluo, off-grid-ai) and were rewritten as Squadra's own.
 - **Upgrade every window together.** Three new event kinds (`finding.outcome`, `lesson.promote`, `faster`) and findings with an id: 3.15 windows refuse them instead of ignoring them. The journal format is unchanged and old events stay readable.
 
-**Watch the two-minute film of what's new in 3.10.2 — turn the sound on in the player:**
-
-https://github.com/user-attachments/assets/6ea747a5-a993-4aa7-a58d-1b2b7f908720
-
-<details>
-<summary><strong>Earlier versions</strong></summary>
 
 **3.15.1 (includes 3.15.0) — a tired window is replaced without losing anything, and the squad is simpler to run**
 
@@ -1062,13 +1070,6 @@ A window that runs for hours grows costly and less reliable. It can now be repla
 - Found before release by a cross-increment council and code-graph, and fixed with tests: a lane reader that built the code it read, a resource grant an alias could not release, idle advice on integration parents, context packets hiding extensions, and documentation that contradicted the code.
 
 - **For integrators.** `storage_reuse.compact` moved to `storage_compact.compact` (no alias, to keep the storage modules free of import cycles); the CLI `storage compact` is unchanged.
-
-
-**3.13.1 — a copy of a registry never purges the original's recovery points**
-
-- **Fix.** In 3.13.0, recovery points were recorded by absolute path only, so a copy of a registry (a clone, a restore, a backup opened with `--root`) inherited the original's checkpoints and saves, and `storage purge --apply` run in the copy could remove them. Every checkpoint, adoption and save now records the root of the registry that made it; elsewhere it is listed as foreign and is never a purge target. Records without a root count only inside their own registry. A regression test removes the original's checkpoint on 3.13.0 and keeps it now.
-- Found while compacting a real 7.2 GB registry with 3.13.0: `storage adopt` registered 7 old checkpoints, and `storage compact` shared 163,794 of 166,663 files and freed 2.62 GB measured on disk, with a full audit passing afterwards.
-- **Reclaim your space after updating:** tell a Claude window «Use squadra to compact the storage of the registry at /path/to/registry». The coordinator previews adopt, compact and purge and applies only on your word.
 
 </details>
 

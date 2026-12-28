@@ -2,6 +2,14 @@
 
 Tutte le versioni di Squadra, dalla più nuova. Il README tiene la più nuova e le tre precedenti.
 
+**3.16.1 — tre correzioni di sicurezza: aggiorna tutte le finestre**
+
+- **Pulizia ed esportazione restano dentro il registro.** `storage purge` toglie solo cartelle al loro posto: tutto il resto compare fra le voci ignorate, con il motivo, e non viene né aperto né tolto. `export` controlla tutto prima di scrivere, quindi un rifiuto lascia intera l'esportazione precedente.
+- **Leggere un progetto non avvia i suoi programmi.** Quando Squadra legge un progetto con Git, i programmi nominati nelle impostazioni di quel progetto restano spenti, anche nei progetti al suo interno. Le tue impostazioni di Git funzionano come prima. In un clone parziale Squadra non scarica più i file mancanti mentre legge: vedi l'errore di Git.
+- **Una lettura di Claude resta nella copia consegnata.** Gli strumenti di lettura funzionano solo lì, e la richiesta arriva a Claude come solo testo. Il tuo accesso continua a funzionare.
+- **Aggiorna tutte le finestre, poi reinstalla i plugin dello Store.** È protetta solo una finestra aggiornata. Il formato del giornale non cambia e le finestre 3.16.0 leggono ancora il registro.
+
+
 **3.16.0 — letture che guardano oltre il codice, rilievi che si chiudono, lezioni che viaggiano**
 
 - Aggiornare tutte le finestre prima della prima scrittura 3.16: i client 3.15.x rifiutano tre nuovi tipi di evento (`finding.outcome`, `lesson.promote`, `faster`) e i rilievi di review con `id`. Il formato journal non cambia e gli eventi storici restano leggibili.

@@ -13,7 +13,7 @@ Coordina Claude Code, Codex e Cursor con incarichi condivisi, revisioni indipend
 
 **Gratuita e open source** — licenza MIT, nessun account, tutto gira sul tuo computer.
 
-**Versione 3.16.0** · Python 3.12+ · macOS / POSIX
+**Versione 3.16.1** · Python 3.12+ · macOS / POSIX
 
 [English](README.md) · **Italiano** · [Privacy](PRIVACY.it.md)
 
@@ -1021,6 +1021,20 @@ Controlli statici, comportamentali e delle dipendenze, con `tests/` esclusa. Il 
 <a id="news"></a>
 ## Novità
 
+**3.16.1 — tre correzioni di sicurezza: aggiorna tutte le finestre**
+
+- **Pulizia ed esportazione restano dentro il registro.** `storage purge` toglie solo cartelle al loro posto: tutto il resto compare fra le voci ignorate, con il motivo, e non viene né aperto né tolto. `export` controlla tutto prima di scrivere, quindi un rifiuto lascia intera l'esportazione precedente.
+- **Leggere un progetto non avvia i suoi programmi.** Quando Squadra legge un progetto con Git, i programmi nominati nelle impostazioni di quel progetto restano spenti, anche nei progetti al suo interno. Le tue impostazioni di Git funzionano come prima. In un clone parziale Squadra non scarica più i file mancanti mentre legge: vedi l'errore di Git.
+- **Una lettura di Claude resta nella copia consegnata.** Gli strumenti di lettura funzionano solo lì, e la richiesta arriva a Claude come solo testo. Il tuo accesso continua a funzionare.
+- **Aggiorna tutte le finestre, poi reinstalla i plugin dello Store.** È protetta solo una finestra aggiornata. Il formato del giornale non cambia e le finestre 3.16.0 leggono ancora il registro.
+
+**Guarda il film delle novità della 3.10.2, due minuti — attiva l'audio nel lettore:**
+
+https://github.com/user-attachments/assets/8f38a443-b738-48f8-b562-9b072419b5f0
+
+<details>
+<summary><strong>Versioni precedenti</strong></summary>
+
 **3.16.0 — letture che guardano oltre il codice, rilievi che si chiudono, lezioni che viaggiano**
 
 Il codice scritto dagli agenti può passare tutti i test ed essere comunque sbagliato. Con la 3.16.0 chi legge controlla ordini di grandezza, storia e la richiesta vera; ogni rilievo riceve un esito; i test di un requisito devono fallire senza la modifica; le lezioni smettono di ripetersi e possono vivere con il codice; e «più veloce la prossima volta» diventa una misura.
@@ -1034,12 +1048,6 @@ Il codice scritto dagli agenti può passare tutti i test ed essere comunque sbag
 - **Come è stato controllato.** Tre corsie costruite in parallelo da due finestre Codex e una Claude, ognuna letta dall'altro modello. Le letture hanno riprodotto due difetti gravi prima del rilascio, un link che permetteva a una promozione di scrivere fuori dal repository e un nome di registro che poteva sovrascrivere la lezione di un altro registro; entrambi corretti con test rossi prima e verdi dopo, e riletti. Più di 2590 test nella suite completa. Le idee della lente e delle cinque migliorie vengono da skill pubbliche con licenza MIT (laulauraluo, off-grid-ai) e sono state riscritte come nostre.
 - **Aggiornare tutte le finestre insieme.** Tre nuovi tipi di evento (`finding.outcome`, `lesson.promote`, `faster`) e rilievi con id: le finestre 3.15 li rifiutano invece di ignorarli. Il formato del journal non cambia e gli eventi vecchi restano leggibili.
 
-**Guarda il film delle novità della 3.10.2, due minuti — attiva l'audio nel lettore:**
-
-https://github.com/user-attachments/assets/8f38a443-b738-48f8-b562-9b072419b5f0
-
-<details>
-<summary><strong>Versioni precedenti</strong></summary>
 
 **3.15.1 (comprende la 3.15.0) — una finestra stanca si sostituisce senza perdere nulla, e la squadra è più semplice da guidare**
 
@@ -1067,13 +1075,6 @@ Una finestra che lavora per ore diventa costosa e meno affidabile. Ora la si sos
 - Trovati prima del rilascio da un council trasversale e da code-graph, e corretti con test: un lettore di corsia che aveva costruito il codice che leggeva, una riserva che un alias non poteva rilasciare, consigli di inattività sui padri di integrazione, pacchetti di contesto che nascondevano le estensioni e documentazione che contraddiceva il codice.
 
 - **Per chi integra.** `storage_reuse.compact` è passata in `storage_compact.compact` (senza alias, per tenere i moduli storage senza cicli di import); il comando `storage compact` non cambia.
-
-
-**3.13.1 — una copia del registro non cancella mai i punti di recupero dell'originale**
-
-- **Correzione.** Nella 3.13.0 i punti di recupero erano registrati solo con il percorso assoluto, quindi una copia del registro (clone, ripristino, copia aperta con `--root`) ereditava checkpoint e salvataggi dell'originale, e `storage purge --apply` lanciato nella copia poteva cancellarli. Ora ogni checkpoint, adozione e salvataggio registra la radice del registro che l'ha creato; altrove è elencato come estraneo e non è mai un bersaglio di purge. Le registrazioni senza radice valgono solo dentro il proprio registro. Un test di regressione cancella il checkpoint dell'originale con la 3.13.0 e lo conserva ora.
-- Trovato compattando un registro reale da 7,2 GB con la 3.13.0: `storage adopt` ha registrato 7 vecchi checkpoint, e `storage compact` ha condiviso 163 794 file su 166 663 e liberato 2,62 GB misurati su disco, con l'audit completo superato dopo.
-- **Recupera lo spazio dopo l'aggiornamento:** di' a una finestra Claude «Usa squadra: compatta lo spazio del registro /percorso/del/registro». Il coordinatore mostra in anteprima adopt, compact e purge e applica solo con il tuo via libera.
 
 </details>
 
