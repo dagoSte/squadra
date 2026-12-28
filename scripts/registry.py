@@ -165,7 +165,8 @@ def atomic(path, data):
 
 
 def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None, stdout=None):
-    """Run internal Git with configured hooks, monitors, filters and diff programs disabled."""
+    """Run internal Git with the programs a project can name disabled: hooks, monitors, filters, comparison and
+    signature programs, and those that would fetch a missing object. The projects inside it count too."""
     import time
     started = time.monotonic()
     arguments = list(args)
@@ -182,19 +183,50 @@ def git_process(repo, *args, timeout=30, input=None, local_only=False, env=None,
     if local_only and command < len(arguments) and arguments[command] in {'fetch', 'clone'}:
         arguments[command + 1:command + 1] = ['--upload-pack=git-upload-pack']
     # The child inherits the environment; only the variables Squadra adds are passed on top of it.
-    extra = dict(env or {})
+    extra = dict(env or {}, GIT_NO_LAZY_FETCH='1')
+    verb = arguments[command] if command < len(arguments) else ''
     if local_only:
         extra['GIT_ALLOW_PROTOCOL'] = 'file'
-    environment = dict(os.environ, **extra) if extra else None
+    elif verb not in {'clone', 'fetch', 'ls-remote', 'pull', 'push', 'remote', 'submodule'}:
+        # Before 2.44 Git does not know the variable above: no address can be opened while reading.
+        extra['GIT_ALLOW_PROTOCOL'] = ''
+    environment = dict(os.environ, **extra)
     prefix = ['git', '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
-              '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false']
-    inspected = subprocess.run([*prefix, *arguments[:command], 'config', '--null', '--name-only',
-                                '--get-regexp', r'^filter\..*\.(clean|smudge|process|required)$'],
-                               cwd=repo, env=environment, capture_output=True, timeout=timeout)
-    if inspected.returncode not in (0, 1):
-        return subprocess.CompletedProcess([*prefix, *arguments], inspected.returncode, b'',
-                                           b'Cannot inspect Git filter configuration: ' + inspected.stderr)
-    drivers = {key.rsplit(b'.', 1)[0] for key in inspected.stdout.split(b'\0') if key}
+              '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false', '-c', 'diff.submodule=short',
+              '-c', 'log.showSignature=false', '-c', 'core.alternateRefsCommand=:']
+
+    def inspect(folder, *query, env=environment):
+        left = None if timeout is None else max(0.001, timeout - (time.monotonic() - started))
+        return subprocess.run([*prefix, *query], cwd=folder, env=env, capture_output=True, timeout=left)
+
+    filters = ['config', '--null', '--name-only', '--get-regexp', r'^filter\..*\.(clean|smudge|process|required)$']
+    results = [inspect(repo, *arguments[:command], *filters)]
+    if results[0].returncode in (0, 1) and verb in {'add', 'checkout', 'commit', 'describe', 'diff', 'stash', 'status'}:
+        # These compare the files of the projects inside this one, each with its own settings.
+        apart = {key: value for key, value in environment.items()
+                 if key not in {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY'}}
+        places = [os.path.join(os.fspath(repo or '.'), *(value for flag, value in zip(arguments[:command], arguments[1:command])
+                                                         if flag == '-C'))]
+        seen = set()
+        while places:
+            place = places.pop()
+            identity = (os.stat(place).st_dev, os.stat(place).st_ino)
+            if identity in seen:
+                continue
+            if seen:
+                results.append(inspect(place, *filters, env=apart))
+            seen.add(identity)
+            # Outside a project there is no list, and nothing inside either.
+            listed = inspect(place, 'ls-files', '--stage', '-z', '--', ':/', env=apart).stdout
+            for entry in re.finditer(rb'(?:^|\0)160000 [^\t]*\t([^\0]+)', listed):
+                inner = os.path.join(place, os.fsdecode(entry[1]))
+                if os.path.lexists(os.path.join(inner, '.git')):
+                    places.append(inner)
+    for inspected in results:
+        if inspected.returncode not in (0, 1):
+            return subprocess.CompletedProcess([*prefix, *arguments], inspected.returncode, b'',
+                                               b'Cannot inspect Git filter configuration: ' + inspected.stderr)
+    drivers = {key.rsplit(b'.', 1)[0] for inspected in results for key in inspected.stdout.split(b'\0') if key}
     overrides = []
     if drivers:
         extra.update(SQUADRA_GIT_FILTER_PROGRAM='', SQUADRA_GIT_FILTER_REQUIRED='false')
