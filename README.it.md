@@ -1023,9 +1023,9 @@ Controlli statici, comportamentali e delle dipendenze, con `tests/` esclusa. Il 
 
 **3.16.1 — tre correzioni di sicurezza: aggiorna tutte le finestre**
 
-- **Pulizia ed esportazione restano dentro il registro.** `storage purge` toglie solo cartelle al loro posto: tutto il resto compare fra le voci ignorate, con il motivo, e non viene né aperto né tolto. `export` controlla tutto prima di scrivere, quindi un rifiuto lascia intera l'esportazione precedente.
+- **Pulizia, esportazione e posta del giorno restano dentro il registro.** `storage purge` toglie solo cartelle al loro posto: tutto il resto compare fra le voci ignorate, con il motivo, e non viene né aperto né tolto. La posta del giorno si scrive solo nella sua cartella. `export` controlla tutto prima di scrivere, quindi un rifiuto lascia intera l'esportazione precedente.
 - **Leggere un progetto non avvia i suoi programmi.** Quando Squadra legge un progetto con Git, i programmi nominati nelle impostazioni di quel progetto restano spenti, anche nei progetti al suo interno. Le tue impostazioni di Git funzionano come prima. In un clone parziale Squadra non scarica più i file mancanti mentre legge: vedi l'errore di Git.
-- **Una lettura di Claude resta nella copia consegnata.** Gli strumenti di lettura funzionano solo lì, e la richiesta arriva a Claude come solo testo. Il tuo accesso continua a funzionare.
+- **Una lettura di Claude resta nella copia consegnata.** Gli strumenti di lettura funzionano lì e nelle cartelle che hai aggiunto tu alle impostazioni di Claude; la richiesta arriva a Claude come solo testo. Il tuo accesso continua a funzionare.
 - **Aggiorna tutte le finestre, poi reinstalla i plugin dello Store.** È protetta solo una finestra aggiornata. Il formato del giornale non cambia e le finestre 3.16.0 leggono ancora il registro.
 
 **Guarda il film delle novità della 3.10.2, due minuti — attiva l'audio nel lettore:**
